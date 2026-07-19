@@ -1,0 +1,13 @@
+{
+  "name": "vesper-forge",
+  "version": "1.1.1",
+  "description": "Local Grok Build session browser with one-click Obsidian sync (VesperForge).",
+  "author": {
+    "name": "ExtremelyLewdSaints",
+    "url": "https://github.com/ExtremelyLewdSaints"
+  },
+  "homepage": "https://github.com/ExtremelyLewdSaints/vesper-forge",
+  "repository": "https://github.com/ExtremelyLewdSaints/vesper-forge",
+  "license": "MIT",
+  "keywords": ["vesperforge", "vesper-forge", "vesper forge"]
+}
