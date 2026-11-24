@@ -67,7 +67,7 @@ python3 server.py
 # open http://127.0.0.1:7420/
 ```
 
-> **Rename note:** GitHub redirects `ExtremelyLewdSaints/vesper-forge` → `ExtremelyLewdSaints/nasty-session-pit`.
+> **Rename note:** GitHub redirects `ExtremelyLewdSaints/vesper-forge` and `ExtremelyLewdSaints/nasty-session-pit` → `ExtremelyLewdSaints/nasty-session-pit`.
 
 ### Optional launcher (this machine)
 

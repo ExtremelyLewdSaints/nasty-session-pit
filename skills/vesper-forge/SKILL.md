@@ -84,4 +84,4 @@ Notes land under `Sessions/Vesper/<Genre>/` (or `Uncategorized/`).
 
 ## Repo
 
-https://github.com/ExtremelyLewdSaints/vesper-forge
+https://github.com/ExtremelyLewdSaints/nasty-session-pit
