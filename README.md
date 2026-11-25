@@ -236,9 +236,9 @@ Sessions/Vesper/
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT — see [LICENSE](LICENSE).
 
-Copyright (c) 2026 ExtremelyLewdSaints with assistance from [Grok (xAI)](https://x.ai).
+Copyright (c) 2026 ExtremelyLewdSaints with assistance from Grok (xAI).
 
 ---
 
