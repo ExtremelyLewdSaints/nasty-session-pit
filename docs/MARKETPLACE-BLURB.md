@@ -19,6 +19,7 @@ Nasty Session Pit (formerly VesperForge) helps you manage local Grok Build sessi
 - **Copy new** / **Copy resume** commands for the terminal
 - See each session’s launch sandbox (read-only)
 - Sync all sessions to an Obsidian vault folder (summary + transcript)
-- Export All Vesper / All Lilith Canvas overviews
+- See last-open sessions and 90 days of history in the right column
+- Mark a session Done or In progress. A click pins that state until the transcript changes
 
 **Repo:** https://github.com/ExtremelyLewdSaints/nasty-session-pit

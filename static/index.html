@@ -48,8 +48,6 @@
         </div>
         <button id="btn-refresh" class="btn btn-secondary" title="Import remote sessions and reload list">Refresh</button>
         <button id="btn-sync" class="btn btn-secondary" title="Run: grok-export-to-obsidian --all --import-remote --force → Second-Brain/Sessions/Vesper/">Sync to Obsidian</button>
-        <button id="btn-all-vesper-canvas" class="btn btn-secondary" title="Export all Vesper sessions as one Obsidian Canvas (simple overview)">All Vesper Canvas</button>
-        <button id="btn-all-lilith-canvas" class="btn btn-secondary" title="Export Second-Brain/Lilith/Projects → Second-Brain/Lilith/All-Lilith-Sessions.canvas">All Lilith Canvas</button>
       </div>
     </header>
 
@@ -93,6 +91,22 @@
           <p>Select a session from the sidebar</p>
         </div>
       </main>
+
+      <div class="last-open-wrap" id="last-open-wrap">
+        <div
+          class="sidebar-resizer"
+          id="last-open-resizer"
+          title="Drag to resize · double-click to reset"
+          aria-label="Resize last open pane"
+        ></div>
+        <aside class="last-open-panel" id="last-open-panel" aria-label="Last open">
+          <div class="last-open-header">
+            <h2 class="last-open-title">Last open</h2>
+            <p class="last-open-hint" id="last-open-hint">Now, then history back 90 days.</p>
+          </div>
+          <div id="last-open-list" class="last-open-list"></div>
+        </aside>
+      </div>
     </div>
 
     <div id="toast" class="toast hidden"></div>

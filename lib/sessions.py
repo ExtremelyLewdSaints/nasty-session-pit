@@ -98,6 +98,7 @@ class SessionRecord:
     alias: str = ""
     display_name: str = ""
     pinned: bool = False
+    done: bool = False
     obsidian_path: str | None = None
     sandbox_profile: str = "off"
     command: str = ""
@@ -130,6 +131,7 @@ class SessionRecord:
             "summary": self.summary,
             "summary_source": self.summary_source,
             "pinned": self.pinned,
+            "done": self.done,
             "obsidian_path": self.obsidian_path,
             "sandbox_profile": self.sandbox_profile,
             "command": self.command,
@@ -454,6 +456,7 @@ class HubStore:
     # Direct per-Vesper related Lilith session refs (manual id/url + optional title).
     related_lilith: dict[str, list[LinkedRef]] = field(default_factory=dict)
     pinned: list[str] = field(default_factory=list)
+    done: list[str] = field(default_factory=list)
     settings: dict[str, Any] = field(
         default_factory=lambda: {
             "port": 7420,
@@ -498,6 +501,7 @@ class HubStore:
             genre_catalog=catalog,
             related_lilith=load_related_lilith_map(data.get("related_lilith")),
             pinned=[p for p in (data.get("pinned") or []) if isinstance(p, str)],
+            done=[p for p in (data.get("done") or []) if isinstance(p, str)],
             settings={
                 "port": int(raw_settings.get("port", 7420)),
                 "hide_empty": bool(raw_settings.get("hide_empty", True)),
@@ -517,6 +521,7 @@ class HubStore:
             ],
             "related_lilith": dump_related_lilith_map(self.related_lilith),
             "pinned": self.pinned,
+            "done": self.done,
             "settings": self.settings,
             "logical_sessions": dump_logical_sessions(self.logical_sessions),
         }
@@ -742,10 +747,23 @@ class HubStore:
         self.save()
         return pinned
 
+    def toggle_done(self, session_id: str) -> bool:
+        if session_id in self.done:
+            self.done = [item for item in self.done if item != session_id]
+            done = False
+        else:
+            self.done = [session_id, *self.done]
+            done = True
+        self.save()
+        return done
+
 
 def discover_sessions(store: HubStore | None = None) -> list[SessionRecord]:
+    from lib.work_status import done_ids
+
     store = store or HubStore.load()
     hide_empty = store.settings.get("hide_empty", True)
+    done_set = done_ids()
     rows: list[SessionRecord] = []
 
     for summary_path in sorted((GROK_HOME / "sessions").rglob("summary.json")):
@@ -778,6 +796,7 @@ def discover_sessions(store: HubStore | None = None) -> list[SessionRecord]:
                 alias=alias,
                 display_name=display,
                 pinned=sid in store.pinned,
+                done=sid in done_set,
                 obsidian_path=find_obsidian_note(sid),
                 sandbox_profile=sandbox,
                 command=build_resume_command(sid, sandbox),
@@ -810,7 +829,10 @@ def discover_sessions(store: HubStore | None = None) -> list[SessionRecord]:
 
 
 def _session_from_summary(summary_path: Path, data: dict, store: HubStore) -> SessionRecord:
+    from lib.work_status import done_ids
+
     sid = data.get("info", {}).get("id") or summary_path.parent.name
+    done_set = done_ids()
     title = (data.get("generated_title") or data.get("session_summary") or "(no title)").strip()
     alias = store.aliases.get(sid, "")
     sandbox = session_sandbox_profile(data)
@@ -830,6 +852,7 @@ def _session_from_summary(summary_path: Path, data: dict, store: HubStore) -> Se
         alias=alias,
         display_name=alias or title,
         pinned=sid in store.pinned,
+        done=sid in done_set,
         obsidian_path=find_obsidian_note(sid),
         sandbox_profile=sandbox,
         command=build_resume_command(sid, sandbox),

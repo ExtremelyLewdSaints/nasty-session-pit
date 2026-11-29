@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from lib.last_open import load_last_open
 from lib.launcher import launch_grok, launch_grok_resume, open_obsidian_note
 from lib.sandbox_config import (
     ensure_launch_wiring,
@@ -55,6 +56,7 @@ from lib.sessions import (
     get_session,
     purge_empty_sessions,
 )
+from lib.work_status import done_ids, toggle_manual
 
 STATIC_DIR = ROOT / "static"
 
@@ -229,6 +231,27 @@ class CanvasExportBody(BaseModel):
     save: bool = True
 
 
+@app.get("/api/last-open")
+def last_open_sessions() -> dict:
+    """Sessions that were open together, including after they have all closed."""
+    payload = load_last_open()
+    finished = done_ids()
+
+    def mark(rows: list[dict]) -> None:
+        for row in rows:
+            row["done"] = row.get("id") in finished
+
+    mark(payload["sessions"])
+    for group in payload.get("history") or []:
+        mark(group.get("sessions") or [])
+    return {
+        "frozen": payload["frozen"],
+        "sessions": payload["sessions"],
+        "history": payload.get("history") or [],
+        "app_name": "Nasty Session Pit",
+    }
+
+
 @app.get("/api/sessions")
 def list_sessions() -> dict:
     store.reload_settings()
@@ -383,6 +406,24 @@ def api_unlink_related_lilith(session_id: str, ref_id: str) -> dict:
         raise HTTPException(404, "lilith session not linked")
     updated = get_session(row.id, store)
     return updated.to_dict() if updated else row.to_dict()
+
+
+@app.get("/api/work-status")
+def api_work_status() -> dict:
+    """Session ids currently judged done. Missing ids are in progress."""
+    return {"done": sorted(done_ids())}
+
+
+@app.post("/api/sessions/{session_id}/done")
+def toggle_done(session_id: str) -> dict:
+    """Pin done or in progress until that session's transcript changes."""
+    done = toggle_manual(session_id)
+    row = get_session(session_id, store)
+    if row:
+        data = row.to_dict()
+        data["done"] = done
+        return data
+    return {"id": session_id, "done": done}
 
 
 @app.post("/api/sessions/{session_id}/pin")
@@ -912,7 +953,7 @@ def index() -> HTMLResponse:
     # Visible build marker so Viora can confirm the live UI (not a cached tab)
     html = html.replace(
         "<h1>Nasty Session Pit</h1>",
-        '<h1>Nasty Session Pit</h1><span class="build-tag" title="UI build id">v1.13</span>',
+        '<h1>Nasty Session Pit</h1><span class="build-tag" title="UI build id">v1.20</span>',
     )
     return HTMLResponse(
         content=html,

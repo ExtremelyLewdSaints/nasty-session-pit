@@ -31,9 +31,10 @@ Sample sessions (placeholder titles and paths only):
 - Per-session **launch sandbox** badge (read-only from `summary.json`)
 - **Sync to Obsidian** — one click (or CLI) export of session notes + transcripts
 - Optional empty-session purge
-- **All Vesper / All Lilith Canvas** overview export
+- **Last open** column — sessions open now, plus 90 days of history
+- **Done / In progress** on each session. A click pins that state until the transcript changes
 
-UI toolbar: **New default · Copy new · Refresh · Sync to Obsidian · All Canvas**.
+UI toolbar: **New default · Copy new · Refresh · Sync to Obsidian**. The controls sit in the center of the top bar.
 
 ---
 
@@ -168,7 +169,7 @@ Viora’s product model is **simple**: each Vesper session has **direct genre** 
 
 ### All-sessions overview Canvas
 
-Top bar **All Vesper Canvas** / **All Lilith Canvas** — independent of related-lilith links. No AI classification. Vault save + browser download.
+The top bar no longer shows **All Vesper Canvas** / **All Lilith Canvas**. The API routes remain for vault save and download. No AI classification.
 
 | Button | Source | Output |
 |--------|--------|--------|
@@ -243,6 +244,8 @@ Copyright (c) 2026 ExtremelyLewdSaints with assistance from Grok (xAI).
 ---
 
 ## Version
+
+`1.20` — Last open column with 90-day history; Done / In progress pills; canvas overview buttons removed from the top bar
 
 `1.13` — Public rebrand **Nasty Session Pit**; sandbox NEW DEFAULT wiring + UI clarity (session launch badge, Copy new/resume)
 

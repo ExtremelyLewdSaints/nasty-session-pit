@@ -47,7 +47,7 @@ vesper-forge --stop
 - **Direct genre:** List/detail dropdown; user-managed catalog (**Manage** in sidebar); empty = Unset (filter: Uncategorized); `vesper-hub.json` → `genre_catalog` + `genres`
 - **Related Lilith:** On Vesper session detail — add id/URL + optional title; multi; Unlink. Stored in `vesper-hub.json` → `related_lilith[session_id]`
 - **API:** `POST/DELETE /api/sessions/{id}/lilith`
-- **All-sessions overview Canvas:** Top bar **All Vesper Canvas** / **All Lilith Canvas**
+- **All-sessions overview Canvas:** API only. The top bar no longer shows All Vesper Canvas / All Lilith Canvas.
 - **Delete:** `grok sessions delete` with local-dir fallback on remote/network failure
 - **Logical sessions:** retired — no UI; writes return 410; data retained read-only
 

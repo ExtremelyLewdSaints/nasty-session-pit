@@ -11,6 +11,9 @@ const state = {
   genreColors: {},
   uncategorizedColor: "#6b6b78",
   sandbox: null,
+  lastOpen: [],
+  lastOpenFrozen: false,
+  lastOpenHistory: [],
 };
 
 /** Forge UI sandbox modes (must match backend UI_PROFILES). Fortress-first default. */
@@ -300,6 +303,7 @@ function bindListEvents() {
   listEl.querySelectorAll(".session-item").forEach((el) => {
     el.addEventListener("click", (e) => {
       if (e.target.closest(".pin-btn")) return;
+      if (e.target.closest(".work-status")) return;
       if (e.target.closest(".session-genre-select")) return;
       selectSession(el.dataset.id);
     });
@@ -314,6 +318,13 @@ function bindListEvents() {
       if (!id) return;
       paintGenreSelect(sel, sel.value);
       await saveSessionGenre(id, sel.value || "");
+    });
+  });
+
+  listEl.querySelectorAll(".work-status").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await toggleDone(btn.dataset.toggleDone || btn.dataset.id);
     });
   });
 
@@ -357,7 +368,10 @@ function sessionItemHtml(s, nested) {
     <div class="session-item${active}${emptyClass}${nestedClass}" data-id="${s.id}">
       <button class="btn-icon pin-btn${pinClass}" data-id="${s.id}" title="Pin/unpin">★</button>
       <div class="session-item-body">
-        <div class="session-item-name">${esc(s.display_name)}</div>
+        <div class="session-item-title-row">
+          <div class="session-item-name">${esc(s.display_name)}</div>
+          ${workStatusButton(s.id, s.done)}
+        </div>
         <div class="session-item-meta">
           ${esc(s.updated_display)} · ${esc(s.short_id)}
           ${sandboxPill}
@@ -422,6 +436,7 @@ function renderDetail(session) {
       <div class="detail-header">
         <div class="detail-title-row">
           <input class="detail-title" id="detail-title" value="${escAttr(session.display_name)}" title="Click to rename">
+          ${workStatusButton(session.id, session.done)}
           <div class="session-sandbox-pill" title="Recorded at launch from summary.json — cannot be changed on this session">
             <span class="session-sandbox-pill-label">Session sandbox</span>
             ${sandboxBadgeHtml(sb, { extraClass: "sandbox-badge-lg" })}
@@ -481,6 +496,10 @@ function renderDetail(session) {
         </div>
       </div>
     </div>`;
+
+  detailEl.querySelector("[data-toggle-done]")?.addEventListener("click", () => {
+    toggleDone(session.id);
+  });
 
   $("#detail-title").addEventListener("blur", () => saveAlias(session.id));
   $("#detail-title").addEventListener("keydown", (e) => {
@@ -567,59 +586,13 @@ async function linkRelatedLilith(sessionId) {
   }
 }
 
-function downloadCanvasFile(filename, canvas) {
-  const text = JSON.stringify(canvas, null, 2) + "\n";
-  const blob = new Blob([text], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename || "overview.canvas";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
-
-async function exportAllOverviewCanvas(kind) {
-  // kind: "vesper" | "lilith" — independent of logical-session linking
-  const isVesper = kind === "vesper";
-  const btn = $(isVesper ? "#btn-all-vesper-canvas" : "#btn-all-lilith-canvas");
-  const endpoint = isVesper ? "/api/canvas/all-vesper" : "/api/canvas/all-lilith";
-  const idleLabel = isVesper ? "All Vesper Canvas" : "All Lilith Canvas";
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Exporting…";
-  }
-  try {
-    const result = await api(endpoint, {
-      method: "POST",
-      body: JSON.stringify({ save: true }),
-    });
-    if (result.canvas && result.filename) {
-      downloadCanvasFile(result.filename, result.canvas);
-    }
-    const n = result.session_count != null ? ` (${result.session_count} sessions)` : "";
-    showToast(
-      (result.message || "Canvas exported") + n,
-      result.ok === false ? "error" : "success"
-    );
-  } catch (e) {
-    showToast(`Canvas export failed: ${e.message}`, "error");
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = idleLabel;
-    }
-  }
-}
-
 async function selectSession(id) {
   const session = state.sessions.find((s) => s.id === id);
   if (session) ensureGenreExpanded(sessionGenreKey(session));
   state.selectedId = id;
   renderList();
   renderDetail(session || null);
+  renderLastOpen();
 }
 
 function updateSessionCount() {
@@ -860,10 +833,167 @@ async function refreshSessions() {
   try {
     const result = await api("/api/refresh", { method: "POST" });
     await loadSessions();
+    await loadLastOpen();
     showToast(result.message, result.ok ? "success" : "error");
   } catch (e) {
     showToast(`Refresh failed: ${e.message}`, "error");
   }
+}
+
+function workStatusButton(id, done) {
+  const label = done ? "Done" : "In progress";
+  const cls = done ? "work-status done" : "work-status in-progress";
+  const tip = "Judged once a day from the latest reply. Click to pin the other state until this session changes.";
+  return `<button type="button" class="${cls}" data-toggle-done="${escAttr(id)}" data-done="${done ? "1" : "0"}" title="${escAttr(tip)}">${label}</button>`;
+}
+
+function paintWorkStatus(btn, done) {
+  btn.classList.toggle("done", done);
+  btn.classList.toggle("in-progress", !done);
+  btn.textContent = done ? "Done" : "In progress";
+  btn.dataset.done = done ? "1" : "0";
+}
+
+async function refreshWorkStatus() {
+  const data = await api("/api/work-status");
+  const done = new Set(data.done || []);
+  for (const session of state.sessions) {
+    session.done = done.has(session.id);
+  }
+  for (const row of state.lastOpen) {
+    row.done = done.has(row.id);
+  }
+  for (const group of state.lastOpenHistory) {
+    for (const row of group.sessions || []) {
+      row.done = done.has(row.id);
+    }
+  }
+  document.querySelectorAll(".work-status").forEach((btn) => {
+    const id = btn.dataset.toggleDone || btn.dataset.id;
+    if (!id) return;
+    paintWorkStatus(btn, done.has(id));
+  });
+}
+
+function applyDone(id, done) {
+  const session = state.sessions.find((item) => item.id === id);
+  if (session) session.done = done;
+  for (const row of state.lastOpen) {
+    if (row.id === id) row.done = done;
+  }
+  for (const group of state.lastOpenHistory) {
+    for (const row of group.sessions || []) {
+      if (row.id === id) row.done = done;
+    }
+  }
+}
+
+async function toggleDone(id) {
+  const result = await api(`/api/sessions/${encodeURIComponent(id)}/done`, { method: "POST" });
+  applyDone(id, Boolean(result.done));
+  renderList();
+  renderLastOpen();
+  if (state.selectedId === id) {
+    const session = state.sessions.find((item) => item.id === id);
+    if (session) renderDetail(session);
+  }
+  showToast(result.done ? "Pinned done" : "Pinned in progress", "success");
+}
+
+function lastOpenCard(row) {
+  const active = row.id === state.selectedId ? " active" : "";
+  const status = row.running ? "Running" : row.seen || "Closed";
+  const statusCls = row.running ? "last-open-status running" : "last-open-status";
+  const where = row.where ? `<span class="last-open-where">${esc(row.where)}</span>` : "";
+  const last = row.last ? `<div class="last-open-last">${esc(row.last)}</div>` : "";
+  return `
+    <article class="last-open-item${active}" data-last-open="${escAttr(row.id)}">
+      <div class="last-open-item-top">
+        <button type="button" class="last-open-name" data-open-session="${escAttr(row.id)}">${esc(row.title)}</button>
+        ${workStatusButton(row.id, row.done)}
+        <span class="${statusCls}">${esc(status)}</span>
+      </div>
+      <div class="last-open-meta">
+        ${sandboxBadgeHtml(row.sandbox)}
+        ${where}
+      </div>
+      ${last}
+      <button type="button" class="last-open-copy" data-copy-last="${escAttr(row.id)}" data-sandbox="${escAttr(row.sandbox)}">Copy resume</button>
+    </article>`;
+}
+
+function historyMarkup(groups) {
+  if (!groups.length) return "";
+  const recent = groups.filter((group) => !group.older);
+  const older = groups.filter((group) => group.older);
+  const block = (group) =>
+    `<h3 class="last-open-day">${esc(group.label)}</h3>${group.sessions.map(lastOpenCard).join("")}`;
+  const olderCount = older.reduce((sum, group) => sum + group.sessions.length, 0);
+  const olderHtml = older.length
+    ? `<details class="last-open-older"><summary>Older · ${olderCount}</summary>${older.map(block).join("")}</details>`
+    : "";
+  return `<h3 class="last-open-history-title">History</h3>${recent.map(block).join("")}${olderHtml}`;
+}
+
+function renderLastOpen() {
+  const list = $("#last-open-list");
+  const hint = $("#last-open-hint");
+  if (!list || !hint) return;
+  const rows = state.lastOpen;
+  const history = state.lastOpenHistory;
+  if (!rows.length && !history.length) {
+    hint.textContent = "Nothing saved yet. Open a Vesper session and this fills in within a minute.";
+    list.innerHTML = `<p class="last-open-empty">No last-open sessions.</p>`;
+    return;
+  }
+  const running = rows.filter((row) => row.running).length;
+  const nowLine = !rows.length
+    ? "Nothing open right now."
+    : state.lastOpenFrozen
+      ? `Frozen from the last close · ${rows.length}.`
+      : `Still open · ${running}.`;
+  hint.textContent = `${nowLine} History keeps 90 days. Done and in progress are judged once a day.`;
+  list.innerHTML = `${rows.map(lastOpenCard).join("")}${historyMarkup(history)}`;
+
+  list.querySelectorAll("[data-open-session]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.openSession;
+      let session = state.sessions.find((item) => item.id === id);
+      if (!session) {
+        try {
+          await loadSessions();
+        } catch {
+          /* the toast below covers a missing session */
+        }
+        session = state.sessions.find((item) => item.id === id);
+      }
+      if (!session) {
+        showToast("That session is not in the list", "error");
+        return;
+      }
+      selectSession(id);
+    });
+  });
+  list.querySelectorAll("[data-toggle-done]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleDone(btn.dataset.toggleDone);
+    });
+  });
+  list.querySelectorAll("[data-copy-last]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const profile = btn.dataset.sandbox || DEFAULT_SANDBOX;
+      copyCommand(buildResumeCommand(btn.dataset.copyLast, profile), `resume · ${profile}`);
+    });
+  });
+}
+
+async function loadLastOpen() {
+  const data = await api("/api/last-open");
+  state.lastOpen = Array.isArray(data.sessions) ? data.sessions : [];
+  state.lastOpenFrozen = Boolean(data.frozen);
+  state.lastOpenHistory = Array.isArray(data.history) ? data.history : [];
+  renderLastOpen();
 }
 
 async function deleteSession(session) {
@@ -1105,8 +1235,6 @@ document.addEventListener("keydown", (e) => {
 });
 
 $("#btn-sync").addEventListener("click", syncObsidian);
-$("#btn-all-vesper-canvas")?.addEventListener("click", () => exportAllOverviewCanvas("vesper"));
-$("#btn-all-lilith-canvas")?.addEventListener("click", () => exportAllOverviewCanvas("lilith"));
 $("#btn-refresh").addEventListener("click", refreshSessions);
 $("#sandbox-modes")?.addEventListener("click", (e) => {
   const btn = e.target.closest(".btn-sandbox-mode");
@@ -1144,8 +1272,10 @@ function initSidebarResize() {
 
   const maxWidth = () => {
     const main = panel.parentElement;
-    if (!main) return window.innerWidth - detailMin();
-    return Math.max(MIN, main.getBoundingClientRect().width - detailMin());
+    const right = $("#last-open-wrap");
+    const rightW = right ? right.getBoundingClientRect().width : 0;
+    if (!main) return window.innerWidth - detailMin() - rightW;
+    return Math.max(MIN, main.getBoundingClientRect().width - detailMin() - rightW);
   };
 
   const clamp = (w) => Math.min(maxWidth(), Math.max(MIN, w));
@@ -1206,11 +1336,90 @@ async function checkServerHealth() {
   }
 }
 
+function initLastOpenResize() {
+  const wrap = $("#last-open-wrap");
+  const resizer = $("#last-open-resizer");
+  if (!wrap || !resizer) return;
+
+  const MIN = 220;
+  const DEFAULT = 340;
+  const STORAGE_KEY = "vesper-hub-last-open-w";
+
+  const detailMin = () => {
+    const v = getComputedStyle(document.documentElement).getPropertyValue("--detail-min");
+    const n = parseInt(v, 10);
+    return Number.isFinite(n) ? n : 280;
+  };
+
+  const maxWidth = () => {
+    const main = wrap.parentElement;
+    const left = $("#sidebar-panel");
+    const leftW = left ? left.getBoundingClientRect().width : 0;
+    if (!main) return window.innerWidth - leftW - detailMin();
+    return Math.max(MIN, main.getBoundingClientRect().width - leftW - detailMin());
+  };
+
+  const clamp = (w) => Math.min(maxWidth(), Math.max(MIN, w));
+
+  const setWidth = (w) => {
+    wrap.style.width = `${clamp(w)}px`;
+  };
+
+  const saved = Number(localStorage.getItem(STORAGE_KEY));
+  if (saved >= MIN) setWidth(saved);
+
+  window.addEventListener("resize", () => {
+    setWidth(wrap.offsetWidth);
+  });
+
+  let dragging = false;
+
+  const stop = () => {
+    if (!dragging) return;
+    dragging = false;
+    resizer.classList.remove("active");
+    document.body.classList.remove("sidebar-resizing");
+    localStorage.setItem(STORAGE_KEY, String(wrap.offsetWidth));
+  };
+
+  resizer.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    dragging = true;
+    resizer.classList.add("active");
+    document.body.classList.add("sidebar-resizing");
+    e.preventDefault();
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const main = wrap.parentElement;
+    if (!main) return;
+    setWidth(main.getBoundingClientRect().right - e.clientX);
+  });
+
+  document.addEventListener("mouseup", stop);
+  window.addEventListener("blur", stop);
+
+  resizer.addEventListener("dblclick", () => {
+    setWidth(DEFAULT);
+    localStorage.setItem(STORAGE_KEY, String(DEFAULT));
+  });
+}
+
 initSidebarResize();
-Promise.all([loadGenres(), loadSessions(), loadSandboxStatus()]).catch((e) =>
+initLastOpenResize();
+Promise.all([loadGenres(), loadSessions(), loadSandboxStatus(), loadLastOpen()]).catch((e) =>
   showToast(`Load failed: ${e.message}`, "error")
 );
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") checkServerHealth();
+  if (document.visibilityState === "visible") {
+    checkServerHealth();
+    loadLastOpen().catch(() => {});
+    refreshWorkStatus().catch(() => {});
+  }
 });
 setInterval(checkServerHealth, 15000);
+setInterval(() => {
+  loadLastOpen().catch(() => {});
+  refreshWorkStatus().catch(() => {});
+}, 30000);
