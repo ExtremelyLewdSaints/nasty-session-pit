@@ -14,7 +14,7 @@ Fresh install / empty state (no sessions yet — expected on a clean machine):
 
 ![Nasty Session Pit — empty state](docs/screenshots/01-empty-state.png)
 
-Sample sessions (placeholder titles and paths only):
+Sample sessions (made-up titles, ids, and paths — not a live screen):
 
 ![Nasty Session Pit — sample sessions](docs/screenshots/nasty-session-pit-sample.png)
 
